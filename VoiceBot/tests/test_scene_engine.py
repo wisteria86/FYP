@@ -81,7 +81,10 @@ class TestDirector(unittest.TestCase):
         directions = self.turn(definition, state, 'What is even happening here')
         self.assertEqual(len(directions), 1)
         self.assertEqual(directions[0]['_move'], 'orient')
-        self.assertIn('chair', directions[0]['_line'].lower())
+        # The character helps in their own voice; the authored orientation is the meaning and the offline line.
+        self.assertIsNone(directions[0].get('_line'))
+        self.assertIn('chair', directions[0]['_purpose'].lower())
+        self.assertIn('chair', directions[0]['_fallback'].lower())
 
     def test_third_confusion_calls_the_coach_and_substance_resets_it(self):
         definition, state = self.state()
@@ -199,7 +202,7 @@ class TestDirector(unittest.TestCase):
 
     def test_confusion_help_changes_each_time_instead_of_repeating(self):
         definition, state = self.state()
-        lines = [self.turn(definition, state, 'I do not understand')[0]['_line'] for _ in range(4)]
+        lines = [(lambda d: d.get('_line') or d['_fallback'])(self.turn(definition, state, 'I do not understand')[0]) for _ in range(4)]
         self.assertEqual(len(lines), len(set(lines)))
 
     def test_private_fact_is_visible_only_to_its_owner_and_from_its_stage(self):
@@ -232,6 +235,64 @@ class TestDirector(unittest.TestCase):
         self.assertEqual(director.check_sentence(definition, state, {**customer, '_move': 'respond'}, said[0], '', said), '')
         self.assertTrue(director.check_sentence(definition, state, {**customer, '_move': 'rephrase_simple'}, said[0], '', said))
 
+
+    def test_identity_question_is_answered_in_character_not_from_a_template(self):
+        definition, state = self.state('english-19')
+        directions = self.turn(definition, state, 'Who are you?')
+        self.assertEqual(directions[0]['_move'], 'introduce')
+        self.assertIsNone(directions[0].get('_line'))
+        self.assertIn(directions[0]['name'], directions[0]['_fallback'])
+
+    def test_after_two_questions_in_a_row_the_character_stops_asking(self):
+        definition, state = self.state('english-19')
+        customer = next(p for p in definition['participants'] if p['kind'] == 'ai')
+        asked = [{'participant_id': customer['id'], 'text': 'When will it arrive?'},
+                 {'participant_id': customer['id'], 'text': 'Okay. And who do I call?'}]
+        directions = self.turn(definition, state, 'Next week', asked)
+        self.assertNotEqual(directions[0]['_move'], 'probe')
+        self.assertIn('do not ask a question', directions[0]['_purpose'])
+        mixed = [asked[0], {'participant_id': customer['id'], 'text': 'Fine, that works.'}]
+        definition, state = self.state('english-19')
+        self.assertNotIn('do not ask a question', self.turn(definition, state, 'Next week', mixed)[0]['_purpose'])
+
+    def test_stock_filler_sentences_are_dropped_but_real_thanks_stay(self):
+        definition, state = self.state('english-19')
+        customer = next(p for p in definition['participants'] if p['kind'] == 'ai')
+        check = lambda text: director.check_sentence(definition, state, {**customer, '_move': 'respond'}, text, '', [])
+        for filler in ('Great question!', 'Thank you for sharing that.', 'I appreciate your patience.', 'I understand your concern.'):
+            self.assertEqual(check(filler), '', filler)
+        for real in ('Thanks for hearing me out.', 'Of course.', 'I understand, but I still need it by Friday.'):
+            self.assertEqual(check(real), real)
+
+
+class TestCharacterVoice(unittest.TestCase):
+    def setUp(self):
+        from intelligence.dialogue_style import character_prompt
+        self.prompt = character_prompt
+        self.definition, _ = compile_case('english-19', 0)
+        self.state = {'scene': director.new_scene(self.definition), 'preferences': {'intensity': 'gentle'}, 'learner_name': 'Sana'}
+        self.speaker = {**next(p for p in self.definition['participants'] if p['kind'] == 'ai'), '_purpose': 'Respond.', '_max_words': 30}
+
+    def system(self):
+        messages, _ = self.prompt(self.definition, self.state, self.speaker, [], [])
+        return messages[0]['content']
+
+    def test_prompt_asks_for_spoken_not_written_english(self):
+        self.assertIn('contractions', self.system())
+        self.assertIn('Not every line needs a question', self.system())
+
+    def test_mood_moves_as_the_scene_goes_their_way(self):
+        self.assertNotIn('How it is going', self.system())
+        self.state['scene']['beat'] = len(self.definition['beats']) - 1
+        self.assertIn('warmer', self.system())
+        self.state['scene']['finished'] = True
+        self.assertIn('more relaxed', self.system())
+
+    def test_the_end_of_a_long_learner_turn_reaches_the_character(self):
+        learner = next(p for p in self.definition['participants'] if p['kind'] == 'learner')
+        long_turn = 'I am so sorry about the delay with your order, ' * 6 + 'so when do you need it by?'
+        messages, _ = self.prompt(self.definition, self.state, self.speaker, [{'speaker_id': learner['id'], 'text': long_turn}], [])
+        self.assertIn('when do you need it by?', messages[1]['content'])
 
 class TestNegotiationStrategy(unittest.TestCase):
     def play(self, lines, variant=0, challenge='intermediate'):

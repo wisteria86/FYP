@@ -21,7 +21,13 @@ ACK = re.compile(r"^(?:okay|ok|yes|yeah|yep|right|sure|uh huh|mm+|go on|i see|fi
 QUESTION = re.compile(r"\?\s*$|^\s*(?:what|why|how|when|where|who|which|can you|could you|would you|do you|did you|are you|is (?:it|there|that)|will you|tell me)\b", re.I)
 COLLECTIVE = re.compile(r"\b(everyone|both of you|each of you|you two|all of you)\b", re.I)
 _FRAGMENT_END = {'the', 'a', 'an', 'and', 'but', 'or', 'so', 'to', 'of', 'in', 'on', 'for', 'with', 'are', 'is', 'am', 'i', 'my', 'your', 'if', 'because', 'that', 'what', 'even'}
-STOCK = ('Sorry, I missed that. Could you say it again?', "I didn't quite catch that. Could you say it another way?", 'Sorry, could you repeat that?')
+STOCK = ('Sorry, I missed that. Could you say it again?', 'Sorry, you cut out a little. What was that?',
+         "I didn't quite catch that. Could you say it another way?", 'Sorry, could you repeat that?', 'Sorry, say that one more time?')
+# Whole sentences that only fill space. A real person would just get on with it.
+STOCK_FILLER = re.compile(
+    r"^(?:(?:that's a |that is a |what a )?(?:great|good|fair) (?:question|point)|thank(?:s| you) (?:so much )?for (?:sharing|explaining|telling me|asking|your question)\b[^.!?]*|"
+    r"i (?:really |truly )?appreciate (?:your|you) (?:patience|time|question|input|feedback|understanding|sharing|explaining|asking)\b[^.!?]*|"
+    r"i (?:completely |totally )?understand your concerns?)[.!]?$", re.I)
 
 MOVES = {
     'answer': ('Answer what they just asked, directly, in your first sentence, using only what you know. If their question gets at why something matters to you, tell them your real reason now. Do not answer a question with a question. If you do not know, say so plainly.', 45),
@@ -34,6 +40,9 @@ MOVES = {
     'rephrase_simple': ('They did not understand your last point. Say the same thing again in simpler, shorter words. Add nothing new.', 22),
     'redirect': ('They went off the subject. Acknowledge it in a few words, then bring them back to this: {steer}', 25),
     'wind_down': ('Accept what they just said, in one short warm sentence. Do not ask anything. Do not push back.', 18),
+    'orient': ("They are unsure what to say or what is going on. Stay completely in character: never explain the exercise or tell them how to phrase things. "
+               "Reassure them briefly, the way a real person would, then make it easy to answer with one simple, concrete question or remark that gets at this: {hint}", 28),
+    'introduce': ("They asked who you are. Tell them your name and how you're involved here, casually, the way you'd introduce yourself in person. Then carry on naturally.", 28),
     'bargain': ('{bargain}', 40),
 }
 LEVEL_WORD_CAP = {'beginner': 16, 'intermediate': 45, 'advanced': 70}
@@ -226,6 +235,7 @@ def direct(definition, state, reading, history):
     def finish(directions):
         for item in directions:
             item['_max_words'] = min(item.get('_max_words', 30), cap)
+            _vary_questions(item, history)
             scene['moves'] = (scene['moves'] + [item['_move']])[-20:]
         state['directions'] = [{k: v for k, v in item.items()} for item in directions]
         return directions
@@ -239,12 +249,14 @@ def direct(definition, state, reading, history):
         if act == 'confused_line' and scene['confusion'] == 1:
             return finish([_direction(people[last_speaker], 'rephrase_simple')])
         driver = people[beat['driver']]
+        # The character helps in their own voice; a teacher's instruction from a customer breaks the scene.
+        # The authored orientation stays as the meaning to convey, and as the line when no model is available.
         if scene['confusion'] == 1 or (act == 'confused_line' and scene['confusion'] == 2):
-            return finish([_direction(driver, 'orient', line=beat['orient'], _authored=True)])
+            return finish([_direction(driver, 'orient', MOVES['orient'][0].format(hint=beat['orient']), _fallback=beat['orient'])])
         if not _coach_due(scene):
             # Saying the same thing louder does not help: offer one smaller step instead.
             _, _, step = coach_note(definition, state, 2)
-            return finish([_direction(driver, 'orient', line=f"Let's make it simple. {step}", _authored=True)])
+            return finish([_direction(driver, 'orient', MOVES['orient'][0].format(hint=step), _fallback=f"Let's make it simple. {step}")])
         patience = _next_line(scene, ["No rush. Take a moment, and tell me when you're ready.", "It's fine, take your time. I'm listening.", "We can pause if you'd like. I'm happy to wait."]) or "I'm listening."
         return finish([_direction(driver, 'orient', line=patience, _authored=True, _call_coach=True)])
 
@@ -255,7 +267,7 @@ def direct(definition, state, reading, history):
     if act == 'identity':
         chosen, _ = _choose_speaker(definition, state, scene, text, history)
         person = chosen[0]
-        return finish([_direction(person, 'answer', line=f"I'm {person['name']}, the {person['role'].lower()}. {person['relationship']}.", _authored=True)])
+        return finish([_direction(person, 'introduce', _fallback=f"I'm {person['name']}, the {person['role'].lower()}. {person['relationship']}.")])
 
     if act != 'ack':
         scene['confusion'] = 0
@@ -359,6 +371,28 @@ def direct(definition, state, reading, history):
     return finish(directions)
 
 
+# Moves that must ask, or must not ask, are left alone.
+_QUESTION_FREE = {'probe': 'respond'}
+_QUESTION_EXEMPT = {'answer', 'rephrase_simple', 'wind_down', 'bargain', 'orient', 'clarify'}
+
+
+def _vary_questions(item, history, streak=2):
+    """After a run of questions, the next generated line comments instead of asking again.
+
+    Ending every turn with a question turns a conversation into an interview.
+    """
+    if item.get('_line') or item.get('_move') in _QUESTION_EXEMPT:
+        return
+    own = [h.get('text', '') for h in history if h.get('participant_id') == item.get('id')][-streak:]
+    if len(own) < streak or not all('?' in line for line in own):
+        return
+    if item['_move'] in _QUESTION_FREE:
+        item['_move'] = _QUESTION_FREE[item['_move']]
+        item['_purpose'] = MOVES[item['_move']][0]
+    item['_purpose'] = item['_purpose'] + ' This time, do not ask a question: react, give your view, or share something of your own.'
+    item['_no_question'] = True
+
+
 def _next_unused(scene, beat):
     return next((line for line in beat['opportunity'] if line not in scene['used_lines']), None)
 
@@ -432,6 +466,8 @@ def check_sentence(definition, state, speaker, text, heard_text, own_previous):
     if re.search(r"\b(say so|ask them|tell them|confirm those complete terms|your (?:next )?line|in character|stage of the scene|as an ai|system prompt|my instructions)\b", text, re.I):
         return ''
     if speaker.get('_move') == 'wind_down' and '?' in text:
+        return ''
+    if STOCK_FILLER.match(text):
         return ''
     for pattern in definition.get('forbidden_claims', []):
         if re.search(pattern, text, re.I):

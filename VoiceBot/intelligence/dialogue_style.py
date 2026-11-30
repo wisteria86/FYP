@@ -18,6 +18,30 @@ LEVEL = {
     'intermediate': 'Use clear everyday English.',
     'advanced': 'Speak like a fluent professional. Do not simplify unless asked.',
 }
+# How real people talk, as opposed to how assistants write.
+SPOKEN = [
+    "- Sound like someone talking, not writing: contractions (I'm, don't, that's), plain words, and the odd short fragment are good.",
+    "- Sometimes open with a small natural reaction such as 'Oh,', 'Hm,', 'Right,', 'Well,' or 'Okay,' when it fits. Not every time.",
+    '- Pick up one specific word or detail they actually said. Do not summarise their whole point back to them.',
+    '- Vary your length. If a few words are enough, stop there. Not every line needs a question.',
+    "- Use their name only now and then, not in every reply.",
+    '- Let how you feel show in how you say things, and let it change as the conversation goes.',
+]
+# Spoken turns can be long. Cutting them short hides the question that usually comes last.
+TURN_CHARS = {'assistant': 400, 'other': 600}
+
+
+def mood_line(definition, scene):
+    """How the conversation is going, from this character's side, so their attitude can move."""
+    beats = len(definition['beats'])
+    if scene.get('finished'):
+        return 'How it is going: you have mostly got what you needed. You are noticeably more relaxed now.'
+    if scene['beat'] == 0:
+        return ''
+    progress = scene['beat'] / max(beats - 1, 1)
+    if progress < .5:
+        return 'How it is going: things have started to move your way. Let your attitude soften a little, without forgetting what still matters to you.'
+    return 'How it is going: most of what you needed has happened. You are warmer and more open now than at the start.'
 
 
 def character_prompt(definition, state, speaker, recent, sources):
@@ -40,6 +64,7 @@ def character_prompt(definition, state, speaker, recent, sources):
         f"You want: {card['want']}",
         *([f"Underneath: {card['hidden_need']} Do not volunteer this unless they ask a good question."] if card.get('hidden_need') else []),
         f"Attitude: {card['attitude']}" + (f" {pressure}" if pressure else ''),
+        *([mood] if (mood := mood_line(definition, scene)) else []),
         f"How you speak: {card['speech']} {LEVEL.get(definition.get('level'), '')}",
         *([f"Your habits: {'; '.join(card['tactics'])}."] if card.get('tactics') else []),
         'What you know. This is ALL you know:',
@@ -55,6 +80,7 @@ def character_prompt(definition, state, speaker, recent, sources):
         "- React to what was actually said first. Never open with stock phrases such as 'I appreciate', 'Thank you for', 'I understand your concern' or 'Great question'. Do not agree automatically.",
         '- You are not a teacher. Never praise, grade or correct their English.',
         '- Never ask them to supply facts that only you would know. At most one question.',
+        *SPOKEN,
     ]
     examples = EXAMPLES.get(definition.get('archetype'), [])
     if examples:
@@ -63,13 +89,13 @@ def character_prompt(definition, state, speaker, recent, sources):
     messages = [{'role': 'system', 'content': '\n'.join(lines)}]
     for turn in recent:
         if turn.get('speaker_id') == person['id']:
-            messages.append({'role': 'assistant', 'content': turn['text'][:240]})
+            messages.append({'role': 'assistant', 'content': turn['text'][:TURN_CHARS['assistant']]})
         elif turn.get('speaker_id') == learner['id']:
-            messages.append({'role': 'user', 'content': turn['text'][:240]})
+            messages.append({'role': 'user', 'content': turn['text'][:TURN_CHARS['other']]})
         else:
-            messages.append({'role': 'user', 'content': f"[{turn.get('speaker', 'Colleague')} says] {turn['text'][:240]}"})
+            messages.append({'role': 'user', 'content': f"[{turn.get('speaker', 'Colleague')} says] {turn['text'][:TURN_CHARS['other']]}"})
     move = speaker.get('_purpose', 'Respond naturally.')
     words = speaker.get('_max_words', 30)
-    messages.append({'role': 'system', 'content': f"Current stage of the scene: {beat['goal']}\nYour next line: {move}\nUse at most {words} words. Speak now as {person['name']}."})
+    messages.append({'role': 'system', 'content': f"Current stage of the scene: {beat['goal']}\nYour next line: {move}\nUse at most {words} words; fewer is fine. Speak now as {person['name']}."})
     # Providers count reserved output against per-minute limits, so reserve little.
     return messages, max(60, words * 3 + 20)
