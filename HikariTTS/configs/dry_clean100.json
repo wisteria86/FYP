@@ -1,0 +1,55 @@
+{
+  "data": {
+    "sample_rate": 24000,
+    "n_fft": 1024,
+    "hop_length": 256,
+    "n_mels": 100,
+    "fmin": 0,
+    "fmax": 12000,
+    "train_filelist": "F:/TTS/data/filelists_dry/libritts_train.txt",
+    "val_filelist": "F:/TTS/data/filelists_dry/libritts_val.txt",
+    "speakers": "F:/TTS/data/filelists_dry/libritts_speakers.json",
+    "max_seconds": 14.0,
+    "min_seconds": 0.8
+  },
+  "model": {
+    "segment_size": 32,
+    "inter_channels": 192,
+    "hidden_channels": 256,
+    "filter_channels": 1024,
+    "n_heads": 2,
+    "n_layers": 8,
+    "kernel_size": 3,
+    "p_dropout": 0.1,
+    "gin_channels": 256,
+    "dec_dim": 512,
+    "dec_intermediate": 1536,
+    "dec_blocks": 8,
+    "flow_hidden": 192,
+    "flow_wn_layers": 4,
+    "n_flows": 4,
+    "post_hidden": 192,
+    "post_layers": 16,
+    "dp_filter": 256
+  },
+  "train": {
+    "lr": 0.0002,
+    "betas": [
+      0.8,
+      0.99
+    ],
+    "eps": 1e-09,
+    "lr_decay": 0.999875,
+    "max_frames_per_batch": 5500,
+    "max_batch": 32,
+    "c_mel": 45.0,
+    "c_kl": 1.0,
+    "num_workers": 6,
+    "log_every": 25,
+    "eval_every": 1000000000,
+    "ckpt_every": 1000000000,
+    "keep_ckpts": 3,
+    "total_steps": 250,
+    "compile": false
+  }
+}

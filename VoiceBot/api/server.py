@@ -90,6 +90,14 @@ _engine_catalog = {
         "latency_label": "Device-dependent",
         "features": ["Ultra-low latency", "Lightweight CPU inference", "Multiple voice personas", "Recommended default"]
     },
+    "hutao": {
+        "name": "Hikari Character Voice",
+        "language": "English",
+        "description": "Our own from-scratch character voice (HikariTTS); one take per sentence, runs on the CPU.",
+        "default": False,
+        "latency_label": "~0.8 s first audio (CPU)",
+        "features": ["Custom-trained character voice", "Sentence streaming", "1.5% WER single take", "Local CPU synthesis"]
+    },
     "chattts": {
         "name": "ChatTTS",
         "language": "Multilingual",
@@ -174,6 +182,9 @@ def _authorized_session(request: Request, session_id: str) -> dict:
 
 
 def _engine_installed(engine: str) -> bool:
+    if engine == "hutao":
+        from modules.tts_hutao import installed
+        return installed()
     if engine in {"piper", "kitten"}:
         from modules.tts_english import installed
         return installed(engine)
@@ -187,6 +198,9 @@ def _engine_installed(engine: str) -> bool:
 
 def _build_tts_engine(engine: str, voice: Optional[str] = None):
     global _current_kokoro_voice
+    if engine == "hutao":
+        from modules.tts_hutao import HutaoTTS
+        return HutaoTTS()
     if engine in {"piper", "kitten"}:
         from modules.tts_english import EnglishOnnxTTS
         return EnglishOnnxTTS(engine)

@@ -1,0 +1,67 @@
+{
+  "data": {
+    "sample_rate": 24000,
+    "n_fft": 1024,
+    "hop_length": 256,
+    "n_mels": 100,
+    "fmin": 0,
+    "fmax": 12000,
+    "train_filelist": "F:/TTS/data/hutao_ft/train.txt",
+    "val_filelist": "F:/TTS/data/hutao_ft/val.txt",
+    "speakers": "F:/TTS/data/filelists/libritts_speakers.json",
+    "max_seconds": 14.0,
+    "min_seconds": 0.8,
+    "val_seen_filelist": "F:/TTS/data/hutao_ft/val.txt",
+    "audio_root": "F:/TTS/data/hutao_ft/wav",
+    "f0_root": "F:/TTS/data/hutao_ft/f0"
+  },
+  "model": {
+    "segment_size": 32,
+    "inter_channels": 192,
+    "hidden_channels": 256,
+    "filter_channels": 1024,
+    "n_heads": 2,
+    "n_layers": 8,
+    "kernel_size": 3,
+    "p_dropout": 0.1,
+    "gin_channels": 256,
+    "dec_dim": 512,
+    "dec_intermediate": 1536,
+    "dec_blocks": 8,
+    "flow_hidden": 192,
+    "flow_wn_layers": 4,
+    "n_flows": 4,
+    "post_hidden": 192,
+    "post_layers": 16,
+    "dp_filter": 256,
+    "use_f0": true,
+    "pp_filter": 256
+  },
+  "train": {
+    "lr": 5e-05,
+    "betas": [
+      0.8,
+      0.99
+    ],
+    "eps": 1e-09,
+    "lr_decay": 1.0,
+    "max_frames_per_batch": 3000,
+    "max_batch": 32,
+    "c_mel": 45.0,
+    "c_kl": 1.0,
+    "num_workers": 2,
+    "log_every": 100,
+    "eval_every": 5000,
+    "ckpt_every": 1000,
+    "keep_ckpts": 3,
+    "total_steps": 141300,
+    "compile": false,
+    "vram_fraction": 0.9,
+    "init": "runs/hutao_ft_a/ckpt_111300.pt",
+    "warmup_steps": 1000,
+    "c_f0": 1.0,
+    "sample_speakers": [
+      592
+    ]
+  }
+}

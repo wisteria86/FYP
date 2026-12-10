@@ -1,0 +1,21 @@
+{
+  "init": "runs/hutao_fma/ckpt_20000.pt",
+  "ctx": "data/hutao_ft/ctx.pt",
+  "lr": 0.0002,
+  "weight_decay": 0.01,
+  "warmup_steps": 300,
+  "total_steps": 10000,
+  "max_frames_per_batch": 8000,
+  "max_batch": 32,
+  "temp": 0.8,
+  "log_every": 100,
+  "ckpt_every": 500,
+  "eval_every": 500,
+  "keep_ckpts": 2,
+  "keep_every": 500,
+  "sample_speakers": [
+    592
+  ],
+  "sample_lines": "configs/sample_lines_hutao.txt",
+  "train_filelist": "data/hutao_ft/train_slice_set2.txt"
+}

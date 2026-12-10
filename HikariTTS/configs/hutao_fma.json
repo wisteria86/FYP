@@ -1,0 +1,18 @@
+{
+  "init": "runs/hutao_ctx/ckpt_4500.pt",
+  "fma_ch": 320,
+  "lr": 0.0002,
+  "weight_decay": 0.01,
+  "warmup_steps": 500,
+  "total_steps": 20000,
+  "max_frames_per_batch": 12000,
+  "max_batch": 48,
+  "temp": 0.667,
+  "steps": 8,
+  "log_every": 100,
+  "ckpt_every": 500,
+  "eval_every": 2000,
+  "keep_ckpts": 2,
+  "keep_every": 2000,
+  "sample_lines": "configs/sample_lines_hutao.txt"
+}
