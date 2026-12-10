@@ -22,12 +22,17 @@ sherpa-onnx==1.13.8  # CPU ONNX recognition; optional CUDA wheel matches this ve
 # Optional NVIDIA GPU streaming recognition: requirements-nemotron.txt
 openai
 kokoro-onnx
-misaki[ja]
+# misaki[ja] without its source-only pyopenjtalk, so Windows needs no C++ compiler.
+misaki
+fugashi
+jaconv
+mojimoji
+unidic
 unidic-lite
 #ChatTTS
 transformers==4.41.2  # ChatTTS 0.2.5 is incompatible with Transformers 5.x
 requests  # required at ChatTTS import time but omitted by ChatTTS 0.2.5 metadata
-webrtcvad
+webrtcvad-wheels  # prebuilt webrtcvad; same import name
 pysbd
 rich
 
@@ -37,7 +42,7 @@ huggingface_hub
 # ONNX inference runtime (may already be a transitive dep of faster-whisper/kokoro-onnx)
 onnxruntime
 # Japanese grapheme-to-phoneme conversion
-pyopenjtalk
+pyopenjtalk-plus  # prebuilt pyopenjtalk; same import name
 # ONNX quantization utilities (ships inside onnxruntime package, listed for clarity)
 # onnxruntime-tools  # only needed on older ORT versions; omit if onnxruntime>=1.16
 # WAV file I/O for smoke test (already pulled in by soundfile dep chain)
