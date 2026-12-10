@@ -115,6 +115,8 @@ def main() -> None:
                 stream_batch=Config.CHAT_TTS_STREAM_BATCH,
             )
 
+    from modules.speed_tags import SpeedTagTTS
+    tts_model = SpeedTagTTS(tts_model)  # [slow]/[fast]/[speed=x] tags work for every engine
     tts_sample_rate = tts_model.output_sample_rate
 
     # ------------------------------------------------------------------ #

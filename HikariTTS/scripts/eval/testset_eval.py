@@ -23,6 +23,8 @@ ap.add_argument("--takes", type=int, default=3)
 ap.add_argument("--eq", type=float, nargs="+", default=[0.0, 7.0])
 ap.add_argument("--no-mos", action="store_true")
 ap.add_argument("--limit", type=int, default=0)
+ap.add_argument("--kw", default="{}", help="extra infer settings as JSON, e.g. {\"dur_spread\": 1.6}")
+ap.add_argument("--onepass", action="store_true", help="single-pass students: fm_steps 1, ac_steps 1, dur_avg 1, dur_temp 0")
 a = ap.parse_args()
 dev = "cuda"
 TS = Path("F:/TTS/data/testset_v2")
@@ -36,7 +38,8 @@ if a.limit:
 FT = Path("F:/TTS/data/hutao_ft")
 REAL = [l.split("|")[0] for l in (FT / "val.txt").read_text(encoding="utf-8").splitlines() if "/teacher" not in l]
 
-tts = LiveTTS(model=a.model, eq_db=0)
+import json as _j
+tts = LiveTTS(model=a.model, eq_db=0, **dict((dict(fm_steps=1, ac_steps=1, dur_avg=1, dur_temp=0.0) if a.onepass else {}), **_j.loads(a.kw)))
 eqs = sorted(set(a.eq))
 dirs = {e: a.out / f"eq{e:g}" for e in eqs}
 for d in dirs.values():

@@ -243,7 +243,7 @@ def main():
 
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 if t.get("dec_gta"):  # decoder on generated (prior-path) latents, real timing + pitch
-                    y_hat, ids_slice = net_g.gta_forward(x, x_len, spec, y_len, sid, f0=f0)
+                    y_hat, ids_slice = net_g.gta_forward(x, x_len, spec, y_len, sid, f0=f0, ac_steps=t.get("gta_ac_steps", 8))
                     pitch = None
                 elif fast:
                     y_hat, ids_slice = net_g.dec_forward(spec, y_len, sid, f0=f0)

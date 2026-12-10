@@ -229,6 +229,8 @@ class SineSource(nn.Module):
         alias = (f0_up.unsqueeze(1) * k < self.sr / 2).float()
         sines = (torch.sin(2 * math.pi * phase) * alias).sum(1) / self.n_harm ** 0.5
         noise_amp = voiced * self.noise_std + (1 - voiced) * self.amp / 3
+        if getattr(self, "extra_noise", None) is not None:  # [b, t] frame-level extra noise (voiced fricatives)
+            noise_amp = noise_amp + torch.repeat_interleave(self.extra_noise.float(), self.hop, dim=1)
         return self.amp * sines * voiced + noise_amp * torch.randn_like(f0_up)
 
     def forward(self, f0):  # -> [b, channels, t]
@@ -531,7 +533,8 @@ class SynthesizerTrn(nn.Module):
     @torch.no_grad()
     def infer(self, x, x_lengths, sid=None, noise_scale=0.667, length_scale=1.0, max_len=None,
               f0_scale=1.0, f0_smooth=0, dur_temp=0.8, f0_temp=0.8, fm_steps=8, dur_max=0, ctx=None, ac_temp=0.667, ac_steps=8, devoice=None, joint_pitch=True,
-              tail_max=None, fade_ms=40, info=None, dur_mode="round", dur_min_phone=1, dur_det=0.0, dur_avg=1, w_force=None):
+              tail_max=None, fade_ms=40, info=None, dur_mode="round", dur_min_phone=1, dur_det=0.0, dur_avg=1, w_force=None,
+              fric=None, fric_noise=0.0, dur_spread=1.0):
         """info: optional dict; filled with per-token frame counts, token ids and the frame f0 track
         (for failure detectors; does not change the output)."""
         g = self._g(sid)
@@ -558,6 +561,9 @@ class SynthesizerTrn(nn.Module):
                 logw = self.fdp.sample(cdur, x_mask, g, temp=dur_temp, steps=fm_steps)
             if dur_det > 0:
                 logw = (1 - dur_det) * logw + dur_det * self.dp(x, x_mask, g=g).to(logw.dtype)
+            if dur_spread != 1.0:  # widen the spread of log durations around the line's mean (averaged timing is too even)
+                mu = (logw * x_mask).sum(2, keepdim=True) / x_mask.sum(2, keepdim=True).clamp(min=1)
+                logw = (mu + dur_spread * (logw - mu)) * x_mask
             wf = torch.exp(logw) * length_scale
             phone = ((ids > len(_PUNCT)) & ~torch.isin(ids, _MARKS.to(ids.device))).unsqueeze(1)
             if dur_mode == "ceil":
@@ -617,7 +623,11 @@ class SynthesizerTrn(nn.Module):
             z_p = m_p + torch.randn_like(m_p) * torch.exp(logs_p) * noise_scale
             z = self.flow(z_p, y_mask, g=g, reverse=True)
         if self.use_f0:
+            if fric is not None and fric_noise > 0:  # voiced fricatives (v z dh zh): add frication noise to the source
+                hitf = torch.isin(ids, fric.to(ids.device)).to(attn.dtype)
+                self.source.extra_noise = (torch.matmul(attn.squeeze(1), hitf.unsqueeze(-1)).squeeze(-1).clamp(max=1) * fric_noise)[:, :max_len]
             src = self.src(f0[:, :max_len])
+            self.source.extra_noise = None
         o = self.dec((z * y_mask)[:, :, :max_len], g=g, src=src)
         if info is not None:
             info["ids"] = ids[0].detach().cpu()

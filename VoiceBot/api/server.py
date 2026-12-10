@@ -235,6 +235,9 @@ def _build_tts_engine(engine: str, voice: Optional[str] = None):
     raise ValueError("Unknown TTS engine")
 
 
+from modules.speed_tags import SpeedTagTTS  # noqa: E402
+
+
 def _activate_tts_engine(engine: str, voice: Optional[str] = None, persist: bool = True) -> dict:
     global _tts_model, _tts_sample_rate, _engine_name, _current_kokoro_voice
     if engine not in _engine_catalog:
@@ -259,7 +262,7 @@ def _activate_tts_engine(engine: str, voice: Optional[str] = None, persist: bool
             for _ in new_model.synthesize_streaming("Ready.", speed=1.0):
                 pass
         old_model = _tts_model
-        _tts_model = new_model
+        _tts_model = SpeedTagTTS(new_model)  # [slow]/[fast]/[speed=x] tags work for every engine
         _tts_sample_rate = int(new_model.output_sample_rate)
         _engine_name = engine
         if engine == "kokoro" and voice:
