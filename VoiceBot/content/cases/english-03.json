@@ -3,14 +3,14 @@
   "level": "beginner",
   "setting": "A fictional chat with a new friend at a family picnic in a park.",
   "presentation": {
-    "situation": "You are at a picnic with a new friend, {{name}}. {{name}} lives with {{family}}. Talk about the people close to you, and ask about {{name}}'s family.",
+    "situation": "You are at a picnic with a new friend, {{name}}. {{name}} lives with {{family_their}}. Talk about the people close to you, and ask about {{name}}'s family.",
     "opening": "It's so nice here. I came with {{family}}. Who do you live with?",
     "opening_speaker": "p1",
     "learner_role": "Friend"
   },
   "brief": {
     "you_are": "You are at a picnic with a new friend.",
-    "situation": "You are at a picnic with a new friend, {{name}}. {{name}} lives with {{family}}. Talk about the people close to you, and ask about {{name}}'s family.",
+    "situation": "You are at a picnic with a new friend, {{name}}. {{name}} lives with {{family_their}}. Talk about the people close to you, and ask about {{name}}'s family.",
     "task": "Talk about someone in your family using words like mother or brother, use he, she or they, and ask about the other person.",
     "done_looks_like": "Your friend knows about one or two people close to you, and you asked about their family too."
   },
@@ -67,7 +67,7 @@
     },
     {
       "id": "f2",
-      "text": "{{name}} lives with {{family}}.",
+      "text": "{{name}} lives with {{family_their}}.",
       "owner": "p1"
     },
     {
@@ -224,11 +224,13 @@
     {
       "name": "Sana",
       "family": "my mother and my two sisters",
+      "family_their": "their mother and two sisters",
       "city": "Dubai"
     },
     {
       "name": "Tom",
       "family": "my wife and our son",
+      "family_their": "their wife and son",
       "city": "Manchester"
     }
   ]

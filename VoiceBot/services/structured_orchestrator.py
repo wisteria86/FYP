@@ -183,7 +183,9 @@ async def run_structured_turn(owner, sid, payload, sentence_callback=None):
             filtered = []
             local_reply = speaker.get('_line') if is_scene else (grounded_reply(definition,state,speaker) if index==0 else None)
             words = speaker.get('_max_words', 30)
-            sentence_limit = 2 if not is_scene or words <= 30 else 3
+            # A scene reply often opens with a short reaction ("Oh, that's fine.") before its real content,
+            # so it is bounded by its word budget, with a sentence cap only as a backstop.
+            sentence_limit = 2 if not is_scene else 4
             scripted = False
             def emit(sentence, authored=False):
                 cleaned = public_reply(sentence).strip()
@@ -249,9 +251,13 @@ async def run_structured_turn(owner, sid, payload, sentence_callback=None):
                                 break
                             emit(match.group(1))
                             buffer = buffer[match.end():]
-                            if len(emitted)>=sentence_limit:return
-                    if buffer.strip() and not (is_scene and emitted):
-                        emit(buffer)
+                            if len(emitted)>=sentence_limit or (is_scene and sum(len(e.split()) for e in emitted)>=words):return
+                    tail = buffer.strip()
+                    if tail and not (is_scene and emitted):
+                        emit(scene_director.finish_tail(tail) if is_scene else tail)
+                    elif tail and scene_director.finish_tail(tail):
+                        # The model often ends without punctuation ("Anything else"); that is a whole line, not a cut-off.
+                        emit(scene_director.finish_tail(tail))
                 try:
                     prefetched_tokens = await prefetch if prefetch else None
                     prefetch = None

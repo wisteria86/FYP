@@ -118,7 +118,7 @@
         "o1"
       ],
       "signals": [
-        "\\b(?:i'd like|i would like|could i have|may i have)\\b"
+        "\\b(?:i'd like|i would like|(?:could|can|may) i (?:have|get|order)|i'll (?:have|take|get)|i will (?:have|take|get)|i want|i'd love|let me (?:have|get)|give me|^\\W*(?:yes|yeah|okay|ok)\\W+(?:a |one |the )?(?:grilled |toasted )?(?:tea|coffee|cheese sandwich|sandwich|vegetable soup|soup)\\b|(?:one|two|a) (?:cup of |bowl of )?(?:tea|coffee|cheese sandwich|sandwich|vegetable soup|soup)s?\\b(?:[^.?!]*\\bplease)?)"
       ],
       "stall_turns": 2,
       "min_turns": 1,
@@ -141,7 +141,7 @@
         "o2"
       ],
       "signals": [
-        "\\b(?:what|which|does|is there|do you)\\b"
+        "(?:\\b(?:what|which|does|is there|do you)\\b[^?]*\\?|^\\W*(?:(?:okay|ok|so|um+|uh+|and|well|oh|hmm+|sam|hira)\\W+)*(?:what do you recommend|what(?:'s| is) (?:good|on|in|the)|how much|is (?:it|the|there)|does (?:it|the)|do you (?:have|recommend|sell)|can i (?:ask|have)|what kind)\\b)"
       ],
       "stall_turns": 2,
       "min_turns": 1,
@@ -164,7 +164,7 @@
         "o3"
       ],
       "signals": [
-        "\\b(?:that's correct|yes,? please|that is all|sounds good)\\b"
+        "\\b(?:that's correct|that is correct|(?:the )?correct order|that's right|that is right|yes,? please|that's (?:all|it|everything)|that is (?:all|it|everything)|sounds good|perfect)\\b"
       ],
       "stall_turns": 2,
       "min_turns": 1,
@@ -222,12 +222,12 @@
   "variants": [
     {
       "name": "Sam",
-      "menu": "Today the cafe serves tea for 2 and a cheese sandwich for 4. Tomato soup is not available.",
+      "menu": "Today the cafe has two things: tea, which costs 2, and a cheese sandwich, which costs 4. Tomato soup is not available.",
       "special": "cheese sandwich"
     },
     {
       "name": "Hira",
-      "menu": "Today the cafe serves coffee for 3 and vegetable soup for 5. Sandwiches are not available.",
+      "menu": "Today the cafe has two things: coffee, which costs 3, and vegetable soup, which costs 5. Sandwiches are not available.",
       "special": "vegetable soup"
     }
   ]

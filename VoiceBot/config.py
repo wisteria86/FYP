@@ -37,6 +37,10 @@ class Config:
     # Review awards credit: check any change with scripts/conversation_eval/review_calibration.py.
     LLM_ROUTER_MODEL = os.getenv("LLM_ROUTER_MODEL", "")
     LLM_REVIEW_MODEL = os.getenv("LLM_REVIEW_MODEL", LLM_MODEL_NAME)
+    # Characters try these, in order, when the main model is rate-limited or down, before any prepared line.
+    # Each Groq model has its own free limits. Set to an empty string to turn backups off.
+    LLM_BACKUP_MODELS = [m.strip() for m in os.getenv(
+        "LLM_BACKUP_MODELS", "openai/gpt-oss-120b,openai/gpt-oss-20b" if "groq.com" in LLM_BASE_URL else "").split(",") if m.strip()]
 
     # Whisper Settings
     STT_ENGINE = os.getenv('STT_ENGINE', 'auto').lower()

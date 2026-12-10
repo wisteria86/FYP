@@ -3,14 +3,14 @@
   "level": "intermediate",
   "setting": "A fictional conversation with a worried colleague in a quiet corner of the office.",
   "presentation": {
-    "situation": "{{name}} looks worried and comes to talk to you about {{worry}}. You do not need to solve it. Listen, show that you understand, and ask a useful question.",
+    "situation": "{{name}} comes to talk to you, worried that {{worry}}. You do not need to solve it. Listen, show that you understand, and ask a useful question.",
     "opening": "I'm worried that {{worry}}. I don't know what to do.",
     "opening_speaker": "p1",
     "learner_role": "Colleague"
   },
   "brief": {
     "you_are": "You are listening to a worried colleague.",
-    "situation": "{{name}} looks worried and comes to talk to you about {{worry}}. You do not need to solve it. Listen, show that you understand, and ask a useful question.",
+    "situation": "{{name}} comes to talk to you, worried that {{worry}}. You do not need to solve it. Listen, show that you understand, and ask a useful question.",
     "task": "Acknowledge how they feel, say their main concern in your own words, and ask a useful follow-up question.",
     "done_looks_like": "{{name}} feels heard, and has said more about what is really worrying them."
   },
@@ -228,7 +228,7 @@
     },
     {
       "name": "Mark",
-      "worry": "my project will be cancelled after the reorganization",
+      "worry": "the project will be cancelled after the reorganization",
       "need": "Mark has a family to support and fears for his job, but finds that hard to say."
     }
   ]

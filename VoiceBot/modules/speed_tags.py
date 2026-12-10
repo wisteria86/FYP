@@ -46,6 +46,11 @@ class SpeedTagTTS:
         attr = getattr(self._engine, name)  # AttributeError if the engine lacks it, so hasattr() stays truthful
         if name == "synthesize_participant":
             return lambda text, voice_index=0: attr(strip_tags(text), voice_index)
+        if name == "synthesize_streaming":  # only engines that have it (ChatTTS); callers fall back to synthesize()
+            def streaming(text, speed=1.0, **kw):
+                for seg, tag_speed in self._segments(text):
+                    yield from attr(seg, speed=min(2.0, max(0.5, speed * tag_speed)), **kw)
+            return streaming
         return attr
 
     def __setattr__(self, name, value):  # e.g. server sets model.voice = ... on Kokoro
@@ -69,7 +74,3 @@ class SpeedTagTTS:
     def synthesize(self, text, speed=1.0, **kw):
         for seg, tag_speed in self._segments(text):
             yield from self._engine.synthesize(seg, speed=min(2.0, max(0.5, speed * tag_speed)), **kw)
-
-    def synthesize_streaming(self, text, speed=1.0, **kw):
-        for seg, tag_speed in self._segments(text):
-            yield from self._engine.synthesize_streaming(seg, speed=min(2.0, max(0.5, speed * tag_speed)), **kw)

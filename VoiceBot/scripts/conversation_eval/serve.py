@@ -43,6 +43,6 @@ from modules.llm_brain import LLMBrain  # noqa: E402
 if __name__ == '__main__':
     server._settings_path = settings
     if not args.full:
-        server._llm_model = LLMBrain(Config.LLM_API_KEY, Config.LLM_MODEL_NAME, Config.LLM_BASE_URL, Config.LLM_ROUTER_MODEL, Config.LLM_REVIEW_MODEL)
+        server._llm_model = LLMBrain(Config.LLM_API_KEY, Config.LLM_MODEL_NAME, Config.LLM_BASE_URL, Config.LLM_ROUTER_MODEL, Config.LLM_REVIEW_MODEL, Config.LLM_BACKUP_MODELS)
     print(f"Evaluation server on http://127.0.0.1:{args.port} ({'full speech, copy of your database' if args.full else 'chat only, empty database'}).", flush=True)
     uvicorn.run(server.app, host='127.0.0.1', port=args.port, log_level='warning')

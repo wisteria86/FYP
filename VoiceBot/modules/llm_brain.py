@@ -23,7 +23,8 @@ class LLMBrain(ILLMModel):
     Configured to connect to GroqCloud, xAI, or any OpenAI-compatible endpoint.
     Maintains a rolling conversation history and injects user profiles into the system prompt.
     """
-    def __init__(self, api_key: str, model_name: str, base_url: str, router_model: str = None, review_model: str = None) -> None:
+    def __init__(self, api_key: str, model_name: str, base_url: str, router_model: str = None, review_model: str = None,
+                 backup_models=None) -> None:
         """
         Initializes the LLM client and loads the user profile.
 
@@ -33,9 +34,12 @@ class LLMBrain(ILLMModel):
             base_url (str): The base URL of the OpenAI-compatible API.
             router_model (str): Cheap model for reading a turn; defaults to model_name.
             review_model (str): Model for evidence review and debriefs; defaults to model_name.
+            backup_models (list): Models a character falls back to, in order, when model_name cannot answer.
         """
         self.api_key = api_key
         self.model_name = model_name
+        self.backup_models = [m for m in (backup_models or []) if m and m != model_name]
+        self.last_model = None
         self.router_model = router_model or model_name
         self.review_model = review_model or model_name
         self.router_enabled = bool(router_model)
@@ -240,6 +244,43 @@ class LLMBrain(ILLMModel):
                     logger.warning('LLM quota exhausted: %s %s',quota.last_headers,quota.limit_reason)
                 raise
 
+    # Reasoning models spend part of max_tokens thinking before they speak.
+    REASONING_ALLOWANCE = 300
+    # Some models type print-style spaces and hyphens; speech and captions want plain ones.
+    PLAIN_TEXT = str.maketrans({' ': ' ', ' ': ' ', ' ': ' ', ' ': ' ', '‑': '-', '‐': '-'})
+
+    def _stream_with_backup(self, messages, max_tokens, temperature):
+        """Stream a character line from the first model that accepts the request.
+
+        A refusal (rate limit, outage, timeout) arrives before any word is spoken, so the
+        next model can take over and the learner never notices. Once words have been
+        streamed, a failure is raised as usual: a line is never stitched from two models.
+        """
+        first_error = None
+        for model in [self.model_name, *getattr(self, 'backup_models', [])]:
+            reasoning = self._hidden_reasoning(model)
+            extra = self.REASONING_ALLOWANCE if reasoning and 'reasoning_format' not in reasoning else 0
+            try:
+                response = self._create(model=model, messages=messages, temperature=temperature,
+                                        max_tokens=max_tokens + extra, stream=True, extra_body=reasoning)
+            except Exception as exc:
+                first_error = first_error or exc
+                logger.warning('Character model %s unavailable (%s); trying the next one.', model, type(exc).__name__)
+                continue
+            if model != self.model_name:
+                logger.info('Character line served by backup model %s.', model)
+            self.last_model = model
+            try:
+                for chunk in response:
+                    if chunk.choices and chunk.choices[0].delta.content is not None:
+                        yield chunk.choices[0].delta.content.translate(self.PLAIN_TEXT)
+            finally:
+                close = getattr(response, 'close', None)
+                if close:
+                    close()
+            return
+        raise first_error
+
     def _hidden_reasoning(self, model):
         """Reasoning must never reach speech. Each model family spells this differently."""
         if 'groq.com' not in self.base_url:
@@ -336,16 +377,7 @@ class LLMBrain(ILLMModel):
         ]
         if isinstance(instruction, dict) and instruction.get('messages'):
             # Case-pack scenes: the character card, real dialogue turns and this turn's move.
-            response = self._create(model=self.model_name, messages=instruction['messages'], temperature=0.7,
-                max_tokens=instruction.get('max_tokens', 200), stream=True, extra_body=self._hidden_reasoning(self.model_name))
-            try:
-                for chunk in response:
-                    if chunk.choices and chunk.choices[0].delta.content is not None:
-                        yield chunk.choices[0].delta.content
-            finally:
-                close = getattr(response, 'close', None)
-                if close:
-                    close()
+            yield from self._stream_with_backup(instruction['messages'], instruction.get('max_tokens', 200), 0.7)
             return
         if isinstance(instruction, dict):
             import json
@@ -358,24 +390,8 @@ class LLMBrain(ILLMModel):
                 messages.append({'role':'system','content':
                     'Now speak ONLY as this selected participant: '+json.dumps({k:person.get(k) for k in ('id','name','role')})+
                     '. Do not switch to another character just because their reply would normally come next. Do not address yourself. Follow the director and your own responsibilities.'})
-        response = self._create(
-            model=self.model_name,
-            messages=messages,
-            temperature=0.45,
-            max_tokens=250,
-            stream=True,
-            # Qwen reasoning is useful internally but must never become the
-            # roleplay dialogue or be handed to speech synthesis.
-            extra_body={"reasoning_effort": "none", "reasoning_format": "hidden"}
-            if "groq.com" in self.base_url and "qwen" in self.model_name.lower() else None,
-        )
-        try:
-            for chunk in response:
-                if chunk.choices and chunk.choices[0].delta.content is not None:
-                    yield chunk.choices[0].delta.content
-        finally:
-            close=getattr(response,'close',None)
-            if close:close()
+        # Reasoning is hidden per model family so it never reaches speech synthesis.
+        yield from self._stream_with_backup(messages, 250, 0.45)
 
     def translate_caption(self, text: str, target_language: str) -> str:
         """Translate one spoken turn without roleplay or conversation-history leakage."""

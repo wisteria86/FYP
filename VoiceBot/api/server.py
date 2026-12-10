@@ -349,7 +349,7 @@ def _load_models() -> None:
     started = time.perf_counter()
     try:
         from modules.llm_brain import LLMBrain
-        _llm_model = LLMBrain(Config.LLM_API_KEY, Config.LLM_MODEL_NAME, Config.LLM_BASE_URL, Config.LLM_ROUTER_MODEL, Config.LLM_REVIEW_MODEL)
+        _llm_model = LLMBrain(Config.LLM_API_KEY, Config.LLM_MODEL_NAME, Config.LLM_BASE_URL, Config.LLM_ROUTER_MODEL, Config.LLM_REVIEW_MODEL, Config.LLM_BACKUP_MODELS)
         metrics.set_model_load("llm", (time.perf_counter() - started) * 1000, True)
     except Exception as exc:
         metrics.set_model_load("llm", (time.perf_counter() - started) * 1000, False)

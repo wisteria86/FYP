@@ -18,7 +18,7 @@ LESSONS = [
     O('Find out how it ended.', 'The learner explains how the story ended.', 'In the end, we got home late, but it was worth it.', ['So how did it end?', 'What happened in the end?'],
       'Finish your story. Start with: In the end.', 'A clear ending makes a story feel complete.', 'Stopping with no ending', 'Finish with: In the end, or: Finally.', 'In the end, we got home late, but we were happy.', 'Say: In the end.', 'comprehension')],
    'What a story. Thanks for telling me.',
-   [{'name': 'Hassan', 'their_day': 'a terrible day at the airport'}, {'name': 'Emma', 'their_day': 'a funny day at my sister\'s wedding'}]),
+   [{'name': 'Hassan', 'their_day': 'a terrible day at the airport'}, {'name': 'Emma', 'their_day': 'a funny day at a family wedding'}]),
 
  L('english-12', 'social', 'intermediate', 'A fictional conversation between friends arranging to meet.',
    'You want to do something with {{name}} this weekend. Invite {{name}}, talk about your plans, and agree the details. {{name}} has plans too, so listen carefully.',
@@ -120,7 +120,7 @@ LESSONS = [
     {'name': 'Kamal', 'task': 'the website update', 'status': 'It is one day behind.', 'blocker': 'the test login does not work', 'help': 'requesting a new login'}]),
 
  L('english-18', 'colleague', 'intermediate', 'A fictional conversation with a worried colleague in a quiet corner of the office.',
-   '{{name}} looks worried and comes to talk to you about {{worry}}. You do not need to solve it. Listen, show that you understand, and ask a useful question.',
+   '{{name}} comes to talk to you, worried that {{worry}}. You do not need to solve it. Listen, show that you understand, and ask a useful question.',
    "I'm worried that {{worry}}. I don't know what to do.",
    'Colleague', 'You are listening to a worried colleague.', 'Acknowledge how they feel, say their main concern in your own words, and ask a useful follow-up question.',
    '{{name}} feels heard, and has said more about what is really worrying them.',
@@ -134,7 +134,7 @@ LESSONS = [
       'Ask me one useful question. You could ask: What would help most?', 'An open question helps the person think, without you taking over.', 'Asking a question that is really advice', 'Start with: What, or: How.', 'What worries you most about it?', 'Say: What would help?', 'grammar')],
    'Thank you. I feel better just having talked about it.',
    [{'name': 'Hina', 'worry': 'the new schedule is going to overload our team', 'need': 'Hina has been covering for an absent colleague for a month and has not told anyone.'},
-    {'name': 'Mark', 'worry': 'my project will be cancelled after the reorganization', 'need': 'Mark has a family to support and fears for his job, but finds that hard to say.'}]),
+    {'name': 'Mark', 'worry': 'the project will be cancelled after the reorganization', 'need': 'Mark has a family to support and fears for his job, but finds that hard to say.'}]),
 
  L('english-20', 'meeting', 'intermediate', 'A fictional planning meeting, chaired by the learner, for an onboarding workshop.',
    'You chair a meeting with {{a}} and {{b}} to plan a {{length}}-minute onboarding workshop for {{people}} new colleagues next Friday. Agree an agenda, task owners and preparation steps.',

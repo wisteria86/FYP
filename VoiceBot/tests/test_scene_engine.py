@@ -71,7 +71,8 @@ class TestDirector(unittest.TestCase):
         self.assertEqual(director.read_local('I do not understand')['act'], 'confused_task')
         self.assertEqual(director.read_local('What do you mean?')['act'], 'confused_line')
         self.assertEqual(director.read_local('Zap zap')['act'], 'garbled')
-        self.assertEqual(director.read_local('What are')['act'], 'garbled')
+        # Clear words that stop mid-thought are unfinished, not bad audio.
+        self.assertEqual(director.read_local('What are')['act'], 'unfinished')
         self.assertEqual(director.read_local('Abdul')['act'], 'substantive')
         self.assertEqual(director.read_local('Okay')['act'], 'ack')
         self.assertEqual(director.read_local('Who are you?')['act'], 'identity')
@@ -263,6 +264,224 @@ class TestDirector(unittest.TestCase):
             self.assertEqual(check(filler), '', filler)
         for real in ('Thanks for hearing me out.', 'Of course.', 'I understand, but I still need it by Friday.'):
             self.assertEqual(check(real), real)
+
+
+class TestHumanFlow(unittest.TestCase):
+    """Fixes for flow problems seen in real calls on 14 and 25 November."""
+    def state(self, activity):
+        definition, _ = compile_case(activity, 0)
+        return definition, {'scene': director.new_scene(definition), 'preferences': {'intensity': 'gentle', 'challenge': 'intermediate'},
+                            'latest_input': '', 'addressed': [], 'offers': []}
+
+    def turn(self, definition, state, text, history=()):
+        state['latest_input'] = text
+        return director.direct(definition, state, director.read_local(text), list(history))
+
+    def test_asking_what_happens_next_is_confusion_not_bad_audio(self):
+        for line in ('Okay now what', 'Okay, now what', 'Wait what', 'Alright, now what do I need to do', 'Now what?', 'What next', 'What now, Sam'):
+            self.assertEqual(director.read_local(line)['act'], 'confused_task', line)
+        self.assertEqual(director.read_local('What are')['act'], 'unfinished')
+        self.assertEqual(director.read_local('What do you recommend?')['act'], 'question')
+
+    def test_now_what_gets_help_in_character_not_a_request_to_repeat(self):
+        definition, state = self.state('english-06')
+        direction = self.turn(definition, state, 'Okay, now what')[0]
+        self.assertEqual(direction['_move'], 'orient')
+        self.assertNotIn(direction.get('_line'), director.STOCK)
+
+    def test_a_stage_does_not_end_just_because_two_turns_passed(self):
+        # 25 Nov: "I will not order anything" moved the cafe on to the menu-questions stage.
+        definition, state = self.state('english-06')
+        for line in ('What is on the menu here?', 'Is that all there is to the menu?', 'By the way, my name is Abdul', 'I will not order anything, Sam'):
+            self.turn(definition, state, line)
+        self.assertEqual(state['scene']['beat'], 0)
+
+    def test_before_giving_up_on_a_stage_the_character_tries_once_in_their_own_words(self):
+        definition, state = self.state('english-06')
+        moves = []
+        for _ in range(20):
+            directions = self.turn(definition, state, 'I am still looking at the menu')
+            moves.append((directions[0]['_move'], directions[0]['_purpose']))
+            if state['scene']['beat'] > 0:
+                break
+        self.assertGreater(state['scene']['beat'], 0)
+        self.assertTrue(any('Things have gone quiet' in purpose for _, purpose in moves))
+
+    def test_a_learner_who_only_asks_questions_still_cannot_loop_the_scene(self):
+        definition, state = self.state('english-06')
+        for _ in range(definition['beats'][0]['stall_turns'] * director.STALL_CEILING):
+            self.turn(definition, state, 'Is the tea hot?')
+        self.assertGreater(state['scene']['beat'], 0)
+
+    def test_facts_come_up_when_they_connect_not_on_a_timer(self):
+        # 14 Nov: "Hello Alex, my name is Abdul" got "Nice to meet you, Abdul. I am a nurse."
+        definition, state = self.state('english-01')
+        for line in ('Hello Alex, my name is Abdul', 'Nice to meet you too'):
+            self.assertNotEqual(self.turn(definition, state, line)[0]['_move'], 'reveal_fact', line)
+        directions = self.turn(definition, state, 'I am also quite new in this area myself')
+        self.assertEqual(directions[0]['_move'], 'reveal_fact')
+        self.assertIn('area', directions[0]['_purpose'])
+
+    def test_everyday_ways_of_ordering_move_the_cafe_on(self):
+        for line in ('One tea please', 'Can I get a cheese sandwich', "I'll have the tea", 'Yeah grilled cheese sandwich with a tea'):
+            definition, state = self.state('english-06')
+            self.turn(definition, state, line)
+            self.assertEqual(state['scene']['beat'], 1, line)
+        definition, state = self.state('english-06')
+        self.turn(definition, state, 'I will not order anything, Sam')
+        self.assertEqual(state['scene']['beat'], 0)
+
+    def test_correcting_a_misheard_word_is_not_going_off_topic(self):
+        definition, _ = self.state('english-06')
+        for line in ('No, I meant paneer better', 'No, I mean paneer', 'Sorry, I said paneer not bunny'):
+            self.assertFalse(director.is_off_topic(definition, line, []), line)
+        self.assertTrue(director.is_off_topic(definition, 'My cat is very funny.', []))
+
+    def test_facts_about_a_character_are_never_in_the_first_person(self):
+        for activity in available_cases():
+            if activity.startswith('activity-active-listening'):
+                continue  # The customer's complaint is quoted in their own words.
+            for variant in range(variant_count(activity)):
+                definition, _ = compile_case(activity, variant)
+                for fact in definition['ledger']:
+                    self.assertNotRegex(fact['text'], r"\b(?:my|I|I'm|me)\b", f'{activity}/{variant}')
+
+    def test_trailing_off_gets_a_go_ahead_not_a_request_to_repeat(self):
+        # 2 Dec: "Okay, so" got "Sorry, I missed that. Could you say it again?"
+        definition, state = self.state('activity-conflict-resolution')
+        said = []
+        for line in ('Okay, so', 'Okay, so', 'I think that', 'Um'):
+            direction = self.turn(definition, state, line)[0]
+            self.assertEqual(direction['_move'], 'continue', line)
+            self.assertNotIn('missed', direction['_line'].lower())
+            self.assertNotIn('repeat', direction['_line'].lower())
+            said.append(direction['_line'])
+        self.assertEqual(said[0], 'So?')
+        self.assertTrue(all(a != b for a, b in zip(said, said[1:])), said)
+        self.assertEqual(state['scene']['beat_turns'], 0)
+
+    def test_only_unreliable_audio_gets_a_repair_request(self):
+        self.assertEqual(director.read_local('Okay, so', unreliable=True)['act'], 'garbled')
+        self.assertEqual(director.read_local('Zap zap')['act'], 'garbled')
+        self.assertTrue(all(len(line.split()) <= 8 for line in director.STOCK))
+
+    def test_what_the_learner_did_is_answered_first(self):
+        definition, state = self.state('english-06')
+        cases = {"No thanks, I'm not hungry": "said no", 'Is that all? Only two things?': 'unhappy',
+                 'Hi, my name is Abdul': 'their name', 'I just moved here from Lahore': 'about themselves'}
+        for line, expected in cases.items():
+            definition, state = self.state('english-06')
+            direction = self.turn(definition, state, line)[0]
+            self.assertTrue(direction['_purpose'].startswith('First:'), line)
+            self.assertIn(expected, direction['_purpose'], line)
+            if expected != 'about themselves':
+                # Personal news may still be steered back to the scene, but only after it is received.
+                self.assertNotEqual(direction['_move'], 'redirect', line)
+
+    def test_thanks_is_answered_not_questioned(self):
+        definition, state = self.state('english-06')
+        direction = self.turn(definition, state, 'Thank you Sam')[0]
+        self.assertNotEqual(direction['_move'], 'probe')
+        self.assertIn('thanked', direction['_purpose'])
+
+    def test_what_they_said_about_themselves_comes_back_later(self):
+        from intelligence.dialogue_style import character_prompt
+        definition, state = self.state('english-01')
+        self.turn(definition, state, 'I work at the hospital as a doctor')
+        speaker = {**next(p for p in definition['participants'] if p['kind'] == 'ai'), '_purpose': 'Respond.', '_max_words': 20}
+        system = character_prompt(definition, state, speaker, [], [])[0][0]['content']
+        self.assertIn('I work at the hospital as a doctor', system)
+        # Already in the recent dialogue: no need to repeat it as a memory.
+        recent = [{'speaker_id': 'p0', 'text': 'I work at the hospital as a doctor'}]
+        self.assertNotIn('What they told you earlier', character_prompt(definition, state, speaker, recent, [])[0][0]['content'])
+
+    def test_a_last_line_without_punctuation_is_kept_but_a_cut_off_is_not(self):
+        # The model often ends "One tea. Anything else" with no "?"; dropping that left only "One tea."
+        self.assertEqual(director.finish_tail('Anything else'), 'Anything else?')
+        self.assertEqual(director.finish_tail('Coming right up'), 'Coming right up.')
+        for cut in ('The sandwich is good, if', 'The sandwich is good,', 'What kind', 'Sure'):
+            self.assertEqual(director.finish_tail(cut), '', cut)
+
+    def test_checking_a_word_is_not_counted_as_interviewing(self):
+        self.assertFalse(director._asks('Paneer? Ah, sorry, no.'))
+        self.assertTrue(director._asks('Oh, that is fine. Maybe just a tea?'))
+
+    def test_after_a_refusal_the_character_does_not_ask_for_the_same_thing(self):
+        definition, state = self.state('english-06')
+        direction = self.turn(definition, state, 'I am not hungry. I will not order anything.')[0]
+        self.assertIn('smaller or different', direction['_purpose'])
+        self.assertNotIn('What would you like', direction['_purpose'])
+
+    def test_cafe_prices_cannot_be_read_as_quantities(self):
+        # 2 Dec: "tea for 2" became "One tea for two?"
+        for variant in range(variant_count('english-06')):
+            definition, _ = compile_case('english-06', variant)
+            self.assertIn('costs', definition['ledger'][0]['text'])
+            self.assertNotRegex(definition['ledger'][0]['text'], r'\bfor \d')
+
+    def test_alex_only_knows_about_leaving_once_the_goodbye_starts(self):
+        definition, state = self.state('english-01')
+        last = len(definition['beats']) - 1
+        for beat in range(last):
+            state['scene']['beat'] = beat
+            self.assertFalse(any('leave' in fact for fact in director.visible_facts(definition, state['scene'], 'p1')), beat)
+        state['scene']['beat'] = last
+        self.assertTrue(any('leave' in fact for fact in director.visible_facts(definition, state['scene'], 'p1')))
+
+    def test_a_short_line_said_twice_is_dropped(self):
+        definition, state = self.state('english-19')
+        customer = {**next(p for p in definition['participants'] if p['kind'] == 'ai'), '_move': 'respond'}
+        before = ['That works for Saturday. Just get it moving, please.']
+        self.assertEqual(director.check_sentence(definition, state, customer, 'Get it moving, please.', '', before), '')
+        self.assertEqual(director.check_sentence(definition, state, customer, 'No problem.', '', before), 'No problem.')
+
+    def test_is_that_all_is_a_complaint_only_on_its_own(self):
+        self.assertIn('complain', director.learner_acts('Oh. Is that all?'))
+        self.assertIn('complain', director.learner_acts('Only two?'))
+        self.assertNotIn('complain', director.learner_acts('Is that all? I mean, why do you need it so soon?'))
+
+    def test_help_is_taken_in_before_any_goodbye(self):
+        # 2 Dec: "There is a small shop on the corner" got "Oh, I have to catch my bus now."
+        definition, state = self.state('english-01')
+        last = len(definition['beats']) - 1
+        state['scene']['beat'] = last - 1
+        direction = self.turn(definition, state, 'There is a small shop on the corner, on the left.')[0]
+        self.assertEqual(state['scene']['beat'], last)
+        self.assertIn('thank them if they helped', direction['_purpose'])
+        self.assertIn('Do not start saying goodbye', direction['_purpose'])
+        self.assertFalse(state['scene'].get('preclosed'))
+
+    def test_one_gentle_pre_closing_then_wait_for_their_goodbye(self):
+        definition, state = self.state('english-01')
+        state['scene']['beat'] = len(definition['beats']) - 1
+        purposes = [self.turn(definition, state, line)[0]['_purpose'] for line in
+                    ('Do you live alone?', 'What do you think about the building?', 'It is a nice building really', 'I like the garden too')]
+        hints = [p for p in purposes if 'have to go soon' in p]
+        self.assertEqual(len(hints), 1, purposes)
+        self.assertIn("don't say goodbye until they do", purposes[-1])
+        self.turn(definition, state, 'Okay, bye Alex.')
+        self.assertTrue(state['scene']['finished'])
+
+    def test_goodbye_handling_only_applies_to_real_goodbye_stages(self):
+        for activity in ('activity-negotiation', 'activity-communication', 'english-06', 'english-19'):
+            definition, _ = compile_case(activity, 0)
+            self.assertFalse(director._is_closing(definition['beats'][-1]), activity)
+
+    def test_a_weekday_nobody_mentioned_is_not_said(self):
+        definition, state = self.state('english-19')
+        customer = {**next(p for p in definition['participants'] if p['kind'] == 'ai'), '_move': 'respond'}
+        check = lambda text, heard='': director.check_sentence(definition, state, customer, text, heard, [])
+        self.assertEqual(check('Two working days means Tuesday.', 'I can send it in two working days.'), '')
+        self.assertEqual(check('That works for Saturday.'), 'That works for Saturday.')
+        self.assertEqual(check('Monday is fine.', 'Can we do Monday?'), 'Monday is fine.')
+
+    def test_older_saved_scenes_without_the_new_counters_still_run(self):
+        definition, state = self.state('english-06')
+        for key in ('idle', 'reoffered'):
+            state['scene'].pop(key)
+        for _ in range(12):
+            self.turn(definition, state, 'I am still looking at the menu')
+        self.assertGreater(state['scene']['beat'], 0)
 
 
 class TestCharacterVoice(unittest.TestCase):

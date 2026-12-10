@@ -62,3 +62,61 @@ class QuotaTests(unittest.TestCase):
         gate.observe_error('organization org_private on tokens per day (TPD): Limit 200000, Used 199900, Requested 1600. Try again later')
         self.assertEqual(gate.limit_reason['kind'],'tokens per day')
         self.assertNotIn('org_private',str(gate.limit_reason))
+
+
+def _chunks(*tokens):
+    return [SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=t))]) for t in tokens]
+
+
+class BackupModelTests(unittest.TestCase):
+    def brain(self, backups):
+        brain=LLMBrain.__new__(LLMBrain)
+        brain.model_name='qwen/main';brain.base_url='https://api.groq.com/openai/v1';brain.backup_models=backups;brain.last_model=None
+        return brain
+
+    def scene(self, brain):
+        return ''.join(brain.generate_contextual_response({'messages':[{'role':'user','content':'Hi'}],'max_tokens':100}))
+
+    def test_a_rate_limited_main_model_hands_the_line_to_the_backup(self):
+        brain=self.brain(['openai/gpt-oss-120b'])
+        limited=QuotaDeferred(3600)
+        def create(**kwargs):
+            if kwargs['model']=='qwen/main':raise limited
+            return _chunks('Oh, ','hi!')
+        brain._create=Mock(side_effect=create)
+        self.assertEqual(self.scene(brain),'Oh, hi!')
+        self.assertEqual(brain.last_model,'openai/gpt-oss-120b')
+        backup=brain._create.call_args_list[1].kwargs
+        # A reasoning model gets room to think and never speaks its reasoning.
+        self.assertEqual(backup['max_tokens'],100+LLMBrain.REASONING_ALLOWANCE)
+        self.assertFalse(backup['extra_body']['include_reasoning'])
+
+    def test_backups_are_tried_in_order_and_the_first_error_is_kept(self):
+        brain=self.brain(['b1','b2'])
+        first=RuntimeError('main down');first.status_code=429
+        brain._create=Mock(side_effect=[first,RuntimeError('b1 down'),RuntimeError('b2 down')])
+        with self.assertRaises(RuntimeError) as caught:self.scene(brain)
+        self.assertIs(caught.exception,first)
+        self.assertEqual([c.kwargs['model'] for c in brain._create.call_args_list],['qwen/main','b1','b2'])
+
+    def test_a_healthy_main_model_is_used_alone_and_a_mid_line_failure_is_not_stitched(self):
+        brain=self.brain(['b1'])
+        brain._create=Mock(return_value=_chunks('Hello.'))
+        self.assertEqual(self.scene(brain),'Hello.')
+        self.assertEqual(brain._create.call_count,1)
+        self.assertEqual(brain._create.call_args.kwargs['max_tokens'],100)
+        def broken():
+            yield from _chunks('Half ')
+            raise RuntimeError('stream dropped')
+        brain._create=Mock(return_value=broken())
+        with self.assertRaises(RuntimeError):self.scene(brain)
+        self.assertEqual(brain._create.call_count,1)
+
+    def test_the_main_model_is_never_listed_as_its_own_backup(self):
+        brain=LLMBrain('key','qwen/main','https://api.groq.com/openai/v1',backup_models=['qwen/main','','b1'])
+        self.assertEqual(brain.backup_models,['b1'])
+
+    def test_print_style_spaces_and_hyphens_become_plain(self):
+        brain=self.brain([])
+        brain._create=Mock(return_value=_chunks('It’s 2 pm, a well‑known cafe.'))
+        self.assertEqual(self.scene(brain),'It’s 2 pm, a well-known cafe.')

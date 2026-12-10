@@ -33,7 +33,7 @@
     {"id": "f1", "text": "Alex moved into {{flat}} {{moved}}."},
     {"id": "f2", "owner": "p1", "text": "Alex works as {{job}}."},
     {"id": "f3", "owner": "p1", "text": "Alex is looking for the nearest food shop and does not know the area yet."},
-    {"id": "f4", "owner": "p1", "text": "Alex has to leave soon to {{errand}}."}
+    {"id": "f4", "owner": "p1", "text": "Alex has to leave soon to {{errand_their}}.", "available_from": "close"}
   ],
   "objectives": [
     {"id": "o1", "description": "Use a natural greeting", "evidence": "The learner says hello or an equivalent greeting to Alex.", "alternatives": ["Hi", "Good morning", "Nice to meet you"]},
@@ -75,8 +75,8 @@
     "o3": {"good": "A polite closing when the other person has to leave.", "common_mistakes": ["Stopping without saying goodbye"], "micro_lesson": "When someone says they have to go, answer with a goodbye so the chat ends warmly.", "model": "Nice to meet you too. See you soon!", "smaller_step": "Say goodbye to Alex.", "subskills": ["polite closing"]}
   },
   "variants": [
-    {"flat": "flat 12", "moved": "last week", "job": "a nurse", "errand": "catch my bus"},
-    {"flat": "flat 7", "moved": "two days ago", "job": "a bus driver", "errand": "start my shift"},
-    {"flat": "flat 3", "moved": "yesterday", "job": "a teacher", "errand": "meet my sister"}
+    {"flat": "flat 12", "moved": "last week", "job": "a nurse", "errand": "catch my bus", "errand_their": "catch their bus"},
+    {"flat": "flat 7", "moved": "two days ago", "job": "a bus driver", "errand": "start my shift", "errand_their": "start their shift"},
+    {"flat": "flat 3", "moved": "yesterday", "job": "a teacher", "errand": "meet my sister", "errand_their": "meet their sister"}
   ]
 }
