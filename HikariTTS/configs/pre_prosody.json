@@ -1,0 +1,21 @@
+{
+"init": "runs/hutao2_fma/polished.pt",
+"align": "runs/base_dec/ckpt_180000.pt",
+"train_filelist": "data/libritts_ctx/train_no592.txt",
+"val_filelist": "data/libritts_ctx/val_seen.txt",
+"ctx": "data/libritts_ctx/ctx.pt",
+"audio_root": "F:/TTS/data/libritts_r",
+"f0_root": "F:/TTS/data/f0",
+"lr": 0.0002,
+"weight_decay": 0.01,
+"warmup_steps": 500,
+"cosine": true,
+"total_steps": 60000,
+"max_frames_per_batch": 8000,
+"max_batch": 32,
+"log_every": 100,
+"ckpt_every": 2000,
+"eval_every": 2000,
+"keep_ckpts": 2,
+"keep_every": 10000
+}

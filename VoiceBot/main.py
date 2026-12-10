@@ -73,6 +73,9 @@ def main() -> None:
                 lang=Config.KOKORO_LANG,
                 voice=Config.KOKORO_VOICE,
             )
+        elif Config.TTS_ENGINE == "hutao":
+            from modules.tts_hutao import HutaoTTS
+            tts_model = HutaoTTS()
         elif Config.TTS_ENGINE == "vits_ja":
             from modules.tts_vits_ja import VitsJaTTS
             tts_model = VitsJaTTS(
