@@ -53,7 +53,7 @@ There is no post-EQ: this decoder already matches the real voice's brightness an
 | File | What it is |
 |---|---|
 | `hutao_tts.pt` | Usable model, fp16 (about 128 MB): the single-pass predictors plus decoder fine-tune 2 (`configs/dec_gta2.json`). Load with `LiveTTS`. |
-| `hutao_tts_train_258000.pt` | Training checkpoint of the first decoder fine-tune on generated latents: generator, discriminators, WavLM-discriminator head and optimizers. The discriminator optimizer is dropped to save space. |
+| `hutao_tts_train_262000.pt` | Latest training checkpoint, decoder fine-tune 2 (step 262000; the run that produced `hutao_tts.pt`): generator, discriminators, WavLM-discriminator head and optimizers. The discriminator optimizer is dropped to save space. |
 
 `.lfsconfig` keeps normal clones from downloading the weights. To fetch them:
 
