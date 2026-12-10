@@ -93,10 +93,10 @@ _engine_catalog = {
     "hutao": {
         "name": "Hikari Character Voice",
         "language": "English",
-        "description": "Our own from-scratch character voice (HikariTTS); one take per sentence on the GPU.",
+        "description": "Our own from-scratch character voice (HikariTTS); one take per sentence, runs on the CPU.",
         "default": False,
-        "latency_label": "~0.3 s first audio (GPU)",
-        "features": ["Custom-trained character voice", "Sentence streaming", "1.5% WER single take", "Needs a CUDA GPU"]
+        "latency_label": "~0.8 s first audio (CPU)",
+        "features": ["Custom-trained character voice", "Sentence streaming", "1.5% WER single take", "Local CPU synthesis"]
     },
     "chattts": {
         "name": "ChatTTS",
