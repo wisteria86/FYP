@@ -72,7 +72,6 @@ git lfs pull --include "HikariTTS/weights/*"
 | `train_prosody.py`, `pretrain_prosody.py`, `train_acoustic.py`, `train_pref.py` | Timing/pitch, LibriTTS predictor pretraining, acoustic, and preference-training stages. |
 | `preprocess_libritts.py`, `extract_f0.py`, `prep_*.py` | Data preparation. |
 | `teacher/` | Generating, filtering and selecting the teacher's data. |
-| `mood/` | Mood reference clips and the teacher pilot (work in progress). |
 | `configs/` | Configuration for every stage. |
 | `scripts/chains/` | The run chains. |
 | `scripts/eval/` | Tests and diagnostics: the 600-sentence test, harshness checks, articulation checks, ONNX checks. |
